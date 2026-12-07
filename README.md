@@ -70,7 +70,7 @@ The pane opens by itself at the start of a session once the terminal is wide eno
 
 With the tree focused (click it): ↑/↓ move, Enter opens, →/← open and close folders, `m` opens the menu, `u` moves up (once per press – holding it does not climb on), `s` syncs. In a menu: ↑/↓ or Tab, Enter, or the item's number; `q` or ← closes it.
 
-Moving the mouse out of the tree hands the keyboard back to the prompt, so you can go straight back to typing (it closes and reopens the pane to do so – the plugin API has no other way). Escape does the same without the mouse. Not while the **Create new file** name box is open.
+Moving the mouse out of the tree hands the keyboard back to the prompt, so you can go straight back to typing (it closes and reopens the pane to do so – the plugin API has no other way). Escape does the same without the mouse. So does anything that sends you elsewhere – opening a file, the **Open ...** items, **Copy path**, a drop into the prompt – so when you come back from the other window, one click is enough to type again (click the tree to take the keys back). Not while the **Create new file** name box is open.
 
 **Create new file** opens a name box at the top of the pane. A name without an extension gets `.md` (`notes` → `notes.md`), one with an extension keeps it, and `docs/today` creates the subfolder too. An empty name takes the suggested `file.md` (or `file-1.md`, ... when taken). A name that exists or holds characters a file name cannot is refused in the box. **cancel** closes it.
 

@@ -278,6 +278,12 @@ async function releaseKeys($: EngineInterface) {
   await $.ui.open({ id: PANE, title: TITLE })
 }
 
+// Actions after which the person's next stop is another window or the prompt. Another window takes
+// the pointer out of the terminal from over the tree, so no `leave` comes to hand the keys back.
+const LEAVES_TREE: ReadonlySet<TreeMessage['action']> = new Set([
+  'open', 'open-default', 'open-vscode', 'reveal', 'reveal-file', 'copy', 'insert',
+])
+
 const inDir = (dir: string, name: string) => (dir === '' ? name : `${dir}/${name}`)
 
 // Characters no file name may hold on Windows (and so nowhere, for a name meant to travel).
@@ -483,6 +489,7 @@ export const register: Register = (on, options) => {
       if (path === 'key') lastUpKeyAt = now
       if (!isRepeat) await moveUp($)
     } else if (action === 'sync') await sync($)
+    if (LEAVES_TREE.has(action)) await releaseKeys($)
 
     return {}
   })

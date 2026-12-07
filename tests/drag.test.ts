@@ -100,3 +100,23 @@ test('a folder is not dragged: its press opens it as before', async ($, on) => {
   expect(filled).toEqual([])
   expect(await header()).not.toContain('reference')
 })
+
+test('a drop in the prompt hands the keys back, so typing goes on after the reference', async ($, on) => {
+  const seen: string[] = []
+  on('ui.panes', () => ({ value: [{ id: 'file-tree', title: 'Files', isShown: true, isFocused: true, isPlaced: true }] }))
+  on('ui.close', () => {
+    seen.push('close')
+    return { value: undefined }
+  })
+  on('ui.open', ($, e) => {
+    seen.push(e.focus ? 'open focused' : 'open')
+    return { value: { isPlaced: true } }
+  })
+  const { filled, pointer } = await mount($, on)
+
+  await pointer('down', 6, 3)
+  await pointer('up', -12, 9)
+
+  expect(filled).toEqual(['@README.md '])
+  expect(seen).toEqual(['close', 'open'])
+})

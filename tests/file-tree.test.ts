@@ -274,6 +274,49 @@ for (const { surface, viewport } of POINTER) {
     await ui.pointer({ type: 'leave', x: 0, y: 5, in: 'tree' })
     expect(seen).toEqual(['close', 'open'])
   })
+
+  // Opening a file sends the person to another window: the pointer leaves the terminal from over
+  // the tree, so no `leave` comes. The keys go back now, so one click on the return reaches the prompt.
+  const handsBack = ($: Parameters<TestBody>[0], on: On) => {
+    const seen: string[] = []
+    on('ui.panes', () => ({ value: [{ id: 'file-tree', title: 'Files', isShown: true, isFocused: true, isPlaced: true }] }))
+    on('ui.close', () => {
+      seen.push('close')
+      return { value: undefined }
+    })
+    on('ui.open', ($, e) => {
+      seen.push(e.focus ? 'open focused' : 'open')
+      return { value: { isPlaced: true } }
+    })
+    on('ui.copy', () => ({ value: { isCopied: true } }))
+    return seen
+  }
+
+  test(`${surface}: a double click that opens a file hands the keys back`, async ($, on) => {
+    const seen = handsBack($, on)
+    const { click } = await mount($, on)
+
+    await click(3)
+    await click(3)
+    expect(seen).toEqual(['close', 'open'])
+  })
+
+  test(`${surface}: menu items that open elsewhere or copy hand the keys back; Preview does not`, async ($, on) => {
+    const seen = handsBack($, on)
+    const { ui } = await mount($, on)
+    const pick = async (y: number, item: string) => {
+      seen.length = 0
+      await ui.pointer({ type: 'down', x: 4, y, button: 'right', in: 'tree' })
+      await ui.key({ key: item, in: 'tree' })
+      return [...seen]
+    }
+
+    // README.md: Copy path, Open with default, Open in vscode, Open in explorer.
+    for (const item of ['1', '3', '4', '5']) expect(await pick(5, item)).toEqual(['close', 'open'])
+    // src/: Open in explorer, Open in vscode.
+    for (const item of ['1', '2']) expect(await pick(2, item)).toEqual(['close', 'open'])
+    expect(await pick(5, '2')).toEqual([])
+  })
 }
 
 // A repository whose cwd is its root: src/main.ts modified (+3 -1), .env untracked (2 lines),
