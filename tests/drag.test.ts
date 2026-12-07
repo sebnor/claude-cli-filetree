@@ -103,7 +103,7 @@ test('a folder is not dragged: its press opens it as before', async ($, on) => {
 
 test('a drop in the prompt hands the keys back, so typing goes on after the reference', async ($, on) => {
   const seen: string[] = []
-  on('ui.panes', () => ({ value: [{ id: 'file-tree', title: 'Files', isShown: true, isFocused: true, isPlaced: true }] }))
+  on('ui.panes', () => ({ value: [{ id: 'file-tree', title: 'Files', isShown: true, isFocused: false, isPlaced: true }] }))
   on('ui.close', () => {
     seen.push('close')
     return { value: undefined }

@@ -267,19 +267,21 @@ async function copyPath($: EngineInterface, path: string) {
   $.ui.toast(copied.isCopied ? `Copied ${text}` : `Could not copy the path: ${copied.reason}`)
 }
 
-// The pointer left the tree: where the pane holds the keyboard, closing and reopening it (no focus
-// asked) gives the keys back to the prompt – the plugin API has no other way to hand them back.
+// Closing and reopening the pane (no focus asked) gives the keys back to the prompt – the plugin
+// API has no other way to hand them back. Only where the tree holds them (`isHeld`: a click or key
+// gave them to the tree, which the pane's `isFocused` does not show) or the pane does.
 // Not while the name box is open: it is drawn outside the tree, so the pointer leaves to reach it.
-async function releaseKeys($: EngineInterface) {
+async function releaseKeys($: EngineInterface, isHeld: boolean) {
   if ((await read($, newFile)).isOpen) return
   const pane = (await $.ui.panes()).find(one => one.id === PANE)
-  if (!pane?.isFocused) return
+  if (!pane || (!isHeld && !pane.isFocused)) return
   await $.ui.close({ id: PANE })
   await $.ui.open({ id: PANE, title: TITLE })
 }
 
 // Actions after which the person's next stop is another window or the prompt. Another window takes
 // the pointer out of the terminal from over the tree, so no `leave` comes to hand the keys back.
+// Each comes from a click or key in the tree, so the tree holds the keys.
 const LEAVES_TREE: ReadonlySet<TreeMessage['action']> = new Set([
   'open', 'open-default', 'open-vscode', 'reveal', 'reveal-file', 'copy', 'insert',
 ])
@@ -468,7 +470,7 @@ export const register: Register = (on, options) => {
 
   // What the tree view posts: a left click, a key, or a pick from the right-click menu.
   on('ui.message', { requestId: PANE }, async ($, e) => {
-    const { action, path } = e.data as TreeMessage
+    const { action, path, isHeld } = e.data as TreeMessage
     // An opened folder may hold a repository of its own: look now, not at the next poll.
     if (action === 'toggle') await toggle($, path).then(() => void refreshGit($).catch(() => undefined))
     else if (action === 'insert') await insertPath($, path)
@@ -477,7 +479,7 @@ export const register: Register = (on, options) => {
     else if (action === 'open-default') void openWithSystem($, path)
     else if (action === 'reveal') void reveal($, path, true)
     else if (action === 'reveal-file') void reveal($, path, false)
-    else if (action === 'release') await releaseKeys($)
+    else if (action === 'release') await releaseKeys($, isHeld === true)
     else if (action === 'refresh') await refreshAll($)
     else if (action === 'collapse') await collapseAll($)
     else if (action === 'new-md') await openNewFile($, path)
@@ -489,7 +491,7 @@ export const register: Register = (on, options) => {
       if (path === 'key') lastUpKeyAt = now
       if (!isRepeat) await moveUp($)
     } else if (action === 'sync') await sync($)
-    if (LEAVES_TREE.has(action)) await releaseKeys($)
+    if (LEAVES_TREE.has(action)) await releaseKeys($, true)
 
     return {}
   })

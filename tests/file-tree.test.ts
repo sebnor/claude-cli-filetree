@@ -251,7 +251,8 @@ for (const { surface, viewport } of POINTER) {
 
   test(`${surface}: the pointer leaving the tree closes the menu and hands the keys back`, async ($, on) => {
     const seen: string[] = []
-    let isFocused = true
+    // A click gives the tree itself the keys: the pane does not count as focused for it.
+    let isFocused = false
     on('ui.panes', () => ({ value: [{ id: 'file-tree', title: 'Files', isShown: true, isFocused, isPlaced: true }] }))
     on('ui.close', () => {
       seen.push('close')
@@ -268,18 +269,23 @@ for (const { surface, viewport } of POINTER) {
     expect(textOf(await ui.drawn({ in: 'tree' }))).not.toContain('Open in vscode')
     expect(seen).toEqual(['close', 'open'])
 
-    // A pane that does not hold the keys is left alone.
-    isFocused = false
+    // Passing over a tree that was not clicked since is left alone.
     await ui.pointer({ type: 'enter', x: 0, y: 5, in: 'tree' })
     await ui.pointer({ type: 'leave', x: 0, y: 5, in: 'tree' })
     expect(seen).toEqual(['close', 'open'])
+
+    // A pane given the keys without a click (the focus chord) hands them back too.
+    isFocused = true
+    await ui.pointer({ type: 'enter', x: 0, y: 5, in: 'tree' })
+    await ui.pointer({ type: 'leave', x: 0, y: 5, in: 'tree' })
+    expect(seen).toEqual(['close', 'open', 'close', 'open'])
   })
 
   // Opening a file sends the person to another window: the pointer leaves the terminal from over
   // the tree, so no `leave` comes. The keys go back now, so one click on the return reaches the prompt.
   const handsBack = ($: Parameters<TestBody>[0], on: On) => {
     const seen: string[] = []
-    on('ui.panes', () => ({ value: [{ id: 'file-tree', title: 'Files', isShown: true, isFocused: true, isPlaced: true }] }))
+    on('ui.panes', () => ({ value: [{ id: 'file-tree', title: 'Files', isShown: true, isFocused: false, isPlaced: true }] }))
     on('ui.close', () => {
       seen.push('close')
       return { value: undefined }

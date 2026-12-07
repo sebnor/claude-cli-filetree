@@ -33,7 +33,8 @@ export type TreeProps = {
 export type TreeAction =
   | 'toggle' | 'insert' | 'copy' | 'preview' | 'open' | 'open-default' | 'reveal' | 'reveal-file' | 'open-vscode'
   | 'new-md' | 'refresh' | 'collapse' | 'up' | 'sync' | 'release'
-export type TreeMessage = { action: TreeAction; path: string }
+/** `isHeld` on a `release`: a click or key gave the tree itself the keys. */
+export type TreeMessage = { action: TreeAction; path: string; isHeld?: true }
 
 /**
  * `row` is an index into the rows, as is `cursor`; `-1` for the empty room below them, where
@@ -52,6 +53,8 @@ type State = {
   lastClick?: { row: number; at: number }
   pressed?: { row: number; x: number; y: number }
   drag?: { row: number; isOutside: boolean }
+  /** A click or key reached the tree since it last handed the keys back: the tree holds them. */
+  holdsKeys?: boolean
 }
 
 // Two left clicks on one file this close together open it.
@@ -146,7 +149,14 @@ const TreeView: ClientModule<JsonValue, State> = (props, surface) => {
   const state = surface.state ?? INITIAL
   const cursor = Math.min(state.cursor, Math.max(0, rows.length - 1))
 
-  const set = (next: State) => surface.setState(next)
+  let holdsKeys = state.holdsKeys === true
+  const set = (next: State) => surface.setState({ ...next, holdsKeys: next.holdsKeys ?? holdsKeys })
+  // A click or a key here gives the tree the keyboard, which the pane's `isFocused` does not show.
+  const takeKeys = () => {
+    if (holdsKeys) return
+    holdsKeys = true
+    set(state)
+  }
   const act = (path: string, action: TreeAction) => surface.post({ action, path })
   const clear = () => (state.hasSelection || state.menu ? set({ cursor, hasSelection: false }) : undefined)
   const openMenu = (row: number, x: number) => set({ cursor: row, hasSelection: true, menu: { row, x, y: 0, selected: 0 } })
@@ -180,8 +190,8 @@ const TreeView: ClientModule<JsonValue, State> = (props, surface) => {
     // hands the keyboard back, so typing goes to the prompt. Not mid-press: a drag holds the pointer.
     if (event.type === 'leave') {
       if (state.pressed || state.drag) return
-      if (menu) set({ ...state, menu: undefined })
-      return act('', 'release')
+      if (menu || holdsKeys) set({ ...state, menu: undefined, holdsKeys: false })
+      return surface.post(holdsKeys ? { action: 'release', path: '', isHeld: true } : { action: 'release', path: '' })
     }
     // Hover over the open menu moves its highlight, where the terminal reports motion.
     if (event.type === 'move' && event.button === undefined) {
@@ -217,6 +227,7 @@ const TreeView: ClientModule<JsonValue, State> = (props, surface) => {
       return
     }
     if (event.type !== 'down') return
+    takeKeys()
     if (menu) {
       const index = menuItemAt(menu, event)
       if (index !== undefined) return event.button === 'left' ? choose(menu, index) : undefined
@@ -254,6 +265,7 @@ const TreeView: ClientModule<JsonValue, State> = (props, surface) => {
   })
 
   surface.onKey(event => {
+    takeKeys()
     const menu = state.menu
     if (menu) {
       const count = itemsFor(menu, rows).length
